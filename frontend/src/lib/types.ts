@@ -31,6 +31,17 @@ export type Checkpoint = {
   created_at: string;
 };
 
+export type CheckpointListItem = Checkpoint & {
+  experiment_uuid: string;
+};
+
+export type CheckpointListResponse = {
+  items: CheckpointListItem[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
 export type ExperimentDetail = ExperimentSummary & {
   started_at: string | null;
   completed_at: string | null;
@@ -42,6 +53,44 @@ export type ExperimentDetail = ExperimentSummary & {
 
 export type ExperimentListResponse = {
   items: ExperimentSummary[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+export type Evaluation = {
+  id: string;
+  checkpoint_id: string;
+  experiment_uuid: string | null;
+  dataset: string | null;
+  status: string;
+  configuration: Record<string, unknown> | null;
+  metrics: Record<string, unknown> | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+  checkpoint_path: string | null;
+};
+
+export type EvaluationListResponse = {
+  items: Evaluation[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+export type InferenceRun = {
+  id: string;
+  checkpoint_id: string;
+  prompt: string;
+  output_text: string | null;
+  generation_params: Record<string, unknown> | null;
+  created_at: string;
+  checkpoint_path: string | null;
+};
+
+export type InferenceListResponse = {
+  items: InferenceRun[];
   total: number;
   limit: number;
   offset: number;

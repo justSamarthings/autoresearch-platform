@@ -3,6 +3,11 @@ import Link from "next/link";
 const nav = [
   { href: "/", label: "Overview" },
   { href: "/experiments", label: "Experiments" },
+  { href: "/compare", label: "Compare" },
+  { href: "/progress", label: "Progress" },
+  { href: "/checkpoints", label: "Checkpoints" },
+  { href: "/evaluate", label: "Evaluate" },
+  { href: "/inference", label: "Inference" },
 ];
 
 export function AppShell({
@@ -24,7 +29,7 @@ export function AppShell({
               Experiment Platform
             </h1>
           </div>
-          <nav className="flex items-center gap-1">
+          <nav className="flex flex-wrap items-center justify-end gap-1">
             {nav.map((item) => {
               const active =
                 current === item.href ||

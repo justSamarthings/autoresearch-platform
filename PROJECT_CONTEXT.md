@@ -12,179 +12,127 @@ Personal open-source ML engineering platform around Karpathy AutoResearch:
 
 `program.md` → agent edits `train.py` → fixed-time train → `val_bpb` → keep/discard → repeat
 
-MVP pillars: **automated experimentation**, **evaluation**, **inference**, with visible research lineage (git → code change → metrics → checkpoint → eval/inference).
-
-Not an MLflow clone. Not distributed training.
+MVP pillars: **automated experimentation**, **evaluation**, **inference**, with visible research lineage.
 
 ## 2. Current architecture
 
 ```
-Google Colab (GPU worker)
-  └── training/  → artifacts/results/*.json + checkpoints/*.pt
-        ↓
-scripts/register_experiment.py   (AUTORESEARCH_API_URL / tunnel)
-        ↓
-FastAPI (backend/)  POST/GET /api/v1/experiments*
-        ↓
-Supabase PostgreSQL
-        ↓
-Next.js dashboard (frontend/)  NEXT_PUBLIC_API_URL → localhost:3000
+Google Colab (GPU) → result JSON → register_experiment.py → FastAPI → Supabase
+                                                                    ↓
+                                              Next.js dashboard (localhost:3000)
+                                              Overview · Experiments · Compare
+                                              Progress · Checkpoints · Evaluate
+                                              Inference · Detail
 ```
 
-**Separation:** training never imports Supabase/FastAPI. Dashboard is read-only against GET APIs. Checkpoint **files** stay on disk (path/metadata in DB only).
+Training never imports Supabase/FastAPI. Checkpoint **files** stay on disk (DB stores path/metadata only).
+Eval/inference: API may subprocess `training/eval_checkpoint.py` / `training/infer.py` when `.pt` is local, or accept external results with `run=false`.
 
 ## 3. Tech stack
 
 | Layer | Choice |
 |-------|--------|
-| Frontend | Next.js 15 App Router, React 19, TypeScript, Tailwind |
-| Backend | Python, FastAPI, Pydantic, SQLAlchemy 2, Alembic |
-| Database | PostgreSQL via Supabase |
-| Training | PyTorch/CUDA, TinyStories, AutoResearch-style GPT under `training/` |
-
-Out of scope for MVP: NeMo, Megatron, Ray, LangChain/LangGraph, MLflow, ClickHouse, Kafka, Redis, K8s.
+| Frontend | Next.js 15, React 19, TypeScript, Tailwind |
+| Backend | FastAPI, SQLAlchemy 2, Alembic |
+| Database | PostgreSQL (Supabase) |
+| Training | TinyStories AutoResearch under `training/` |
 
 ## 4. Repository structure
 
 ```
 /
-├── frontend/          # Phase 5 dashboard
-├── backend/           # Phase 3 API + Alembic
-├── training/          # Phase 2 AutoResearch (TinyStories)
-├── scripts/           # Colab notebook, register/verify helpers
-├── tests/             # API + registration + training config tests
-├── alembic.ini
+├── frontend/     # Dashboard (Phases 5–7)
+├── backend/      # API + schema
+├── training/     # AutoResearch worker + infer/eval helpers
+├── scripts/      # Colab + registration helpers
+├── tests/
 └── PROJECT_CONTEXT.md
 ```
 
-## 5. Database schema (Phase 3)
+## 5. Database schema
 
-- **experiments** — unique `experiment_id`, status, git, val_bpb, config JSONB, checkpoint_path, …
-- **experiment_metrics** — FK → experiments; name/value/step
-- **checkpoints** — FK → experiments; path + metadata JSONB (no weights)
-- **evaluations** / **inference_runs** — tables reserved; no workflows yet
+`experiments`, `experiment_metrics`, `checkpoints`, `evaluations`, `inference_runs`.
 
-## 6. Important design decisions
+## 6. Design decisions
 
-- Own git root (not a Karpathy fork); training vendored under `training/`.
-- TinyStories + Colab small-compute (not ClimbMix).
 - Primary metric: **val_bpb** (lower is better).
-- Idempotent experiment ingest by `experiment_id`.
-- Colab cannot hit laptop localhost without a tunnel/public API URL.
-- Port **8000** must run **this** FastAPI (not other projects e.g. GXAssistant).
-- Port **3000** runs this Next.js dashboard.
+- Idempotent ingest by `experiment_id`.
+- Dashboard reads live GET APIs only (no mock experiment rows).
+- Compare throughput = `total_tokens / training_seconds` from stored metrics when present (never invented).
+- Ports: UI `:3000`, API `:8000` (must be this app, not GXAssistant).
 
 ## 7. Current implementation status
 
-**Phases 0–5 complete.**
+**Phases 0–7 complete** (Phase 6 UI may still need commit with Phase 7).
 
-Verified end-to-end pieces:
+## 8. Completed tasks
 
-| Stage | Status |
-|-------|--------|
-| Colab 30s smoke train | PASS (`exp_20260818_091852`, val_bpb ≈ 0.827788) |
-| Checkpoint reload | PASS |
-| Supabase migrate + ingest | PASS (live) |
-| Registration script/tests | PASS |
-| Phase 4 Colab→API integration | PASS (user-verified) |
-| Dashboard + production build | PASS (`next build`); UI reads live API |
+- [x] Phases 1–5 (scaffold → train → API/DB → register → overview/list/detail)
+- [x] Phase 6: `/compare`, `/progress`, `/checkpoints`
+- [x] Phase 7: eval + inference APIs/UI + `training/eval_checkpoint.py` / `infer.py`
 
-## 8. Completed tasks / commits
-
-- [x] Phase 1 scaffold — `9192510`
-- [x] Phase 2 training foundation — `5cbf075`
-- [x] Phase 3 backend + DB — `194e503`
-- [x] Phase 4 registration path — `a70aceb`
-- [x] Phase 5 Next.js overview / experiments / detail (this commit)
+Key commits: `9192510` … `abf87a5` (Phase 5); Phases 6–7 pending commit.
 
 ## 9. Current task
 
-None active after Phase 5 commit. **Next: Phase 6** when instructed.
+None — waiting for commit/push instructions (or next phase).
 
 ## 10. Known limitations
 
-- No auth on API/UI (personal MVP only).
-- No experiment compare / research-progress charts yet.
-- No models browser polish beyond detail checkpoint metadata.
-- No manual evaluation or inference UI/API workflows yet.
-- FA3 on Colab often unavailable → SDPA + `WINDOW_PATTERN="L"`.
-- Rotate Supabase DB password if it was ever pasted into chat; keep secrets only in gitignored `.env`.
-- If dashboard shows API unhealthy: ensure AutoResearch uvicorn is on `:8000` (another app may steal the port).
+- No auth.
+- Local `run=true` needs the `.pt` under a resolvable path (often `training/artifacts/checkpoints/`); Colab-only files use `run=false` + metrics/output.
+- Optional checkpoint file upload not built yet.
+- Parent lineage only shows when `parent_experiment_id` is set on ingest.
+- FA3 → SDPA fallback on many Colab GPUs.
+- Keep secrets in gitignored `.env` only.
 
-## 11. Next planned tasks (direction)
+## 11. Next planned tasks (Phase 8+)
 
-**Phase 6 — Observability / research views**
-1. Experiment comparison (multi-select: config, val_bpb, duration, throughput/status)
-2. Research progress visualization (experiment lineage vs val_bpb)
-3. Models / checkpoints list view (which experiment produced which checkpoint)
-
-**Phase 7 — Evaluation + inference (product)**
-1. Manual evaluation against a selected checkpoint (store in `evaluations`)
-2. Inference UI (prompt → generate TinyStories text → store in `inference_runs`)
-3. Optional checkpoint file upload/storage (still not Postgres blobs)
-
-**Later**
-- Auth / harden public deploy
-- Deeper git diff display on experiment detail
-- Keep/discard agent status sync beyond raw `status` field
+1. Optional checkpoint file upload/storage
+2. Auth / public harden; richer git diff on detail
+3. Commit/push Phases 6–7 if not already done
 
 ## 12. Important commands
 
 ```bash
-# Backend API (repo root)
 backend/.venv/Scripts/uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
-
-# Frontend
-cd frontend
-npm install
-npm run dev -- -p 3000          # or: npx next dev -p 3000
-
-# Register a result JSON
-python scripts/register_experiment.py tests/fixtures/exp_20260818_091852.json --verify
-python scripts/register_experiment.py --latest --verify
-
-# Tests / checks
+cd frontend && npx next dev -p 3000
 backend/.venv/Scripts/python -m pytest tests -q
-cd frontend && npx tsc --noEmit
-cd frontend && npm run build
+cd frontend && npx tsc --noEmit && npm run build
 ```
 
 ## 13. Environment variables
 
-| Variable | Where | Purpose |
-|----------|--------|---------|
-| `DATABASE_URL` | `backend/.env` | Supabase Postgres (never commit) |
-| `AUTORESEARCH_API_URL` | Colab / shell | FastAPI base for registration |
-| `NEXT_PUBLIC_API_URL` | `frontend/.env.local` | Dashboard → API (default `http://127.0.0.1:8000`) |
-| `AUTORESEARCH_TIME_BUDGET` / `NO_COMPILE` / `CACHE` / `EXPERIMENT_ID` | training | Colab/smoke knobs |
-
-## 14. API + UI map
-
-| Method | Path | Used by |
-|--------|------|---------|
-| GET | `/health` | Dashboard health |
-| POST | `/api/v1/experiments` | Registration |
-| GET | `/api/v1/experiments` | Overview + list |
-| GET | `/api/v1/experiments/{id}` | Detail |
-| GET | `/api/v1/experiments/{id}/metrics` | Detail / metrics |
-| GET | `/api/v1/checkpoints*` | Metadata only |
-
-| UI route | Purpose |
+| Variable | Purpose |
 |----------|---------|
-| `/` | Overview stats + best model |
-| `/experiments` | Table + status filter |
-| `/experiments/[experimentId]` | Full experiment detail |
+| `DATABASE_URL` | Supabase (backend/.env) |
+| `AUTORESEARCH_API_URL` | Colab → API registration |
+| `NEXT_PUBLIC_API_URL` | Dashboard → API |
+| `AUTORESEARCH_PYTHON` | Optional Python for eval/infer subprocess |
+| `AUTORESEARCH_EVAL_TIMEOUT` / `AUTORESEARCH_INFER_TIMEOUT` | Subprocess timeouts (seconds) |
 
-## 15. Training defaults (Phase 2)
+## 14. UI routes
+
+| Route | Purpose |
+|-------|---------|
+| `/` | Overview stats + best model |
+| `/experiments` | List + status filter |
+| `/experiments/[id]` | Detail |
+| `/compare` | Multi-select comparison (`?ids=a,b`) |
+| `/progress` | val_bpb over experiment sequence |
+| `/checkpoints` | Checkpoint metadata ↔ experiment |
+| `/evaluate` | Manual eval (`?checkpoint=uuid`) |
+| `/inference` | Prompt → generate (`?checkpoint=uuid`) |
+
+## 15. Training defaults
 
 `MAX_SEQ_LEN=256`, `VOCAB_SIZE=1024`, `TIME_BUDGET=300`, `EVAL_TOKENS=65536`, `DEPTH=4`, `WINDOW_PATTERN="L"`, `DEVICE_BATCH_SIZE=32`, `TOTAL_BATCH_SIZE=16384`.
 
-## 16. Decisions that should not be accidentally changed
+## 16. Do not accidentally change
 
-- Do not claim AI/Cursor authorship anywhere.
-- Do not fork Karpathy as this repo root; keep training under `training/`.
-- Do not store checkpoint binaries in Postgres.
-- Do not replace `val_bpb` as primary metric.
-- Do not add MLflow / heavy infra in MVP.
-- Only maintain **PROJECT_CONTEXT.md** as the living context doc.
-- Work in phases; stop after each phase until instructed.
+- No AI/Cursor authorship claims.
+- Training decoupled from DB/API.
+- No checkpoint binaries in Postgres.
+- `val_bpb` stays primary metric.
+- Only this file as living project context.
+- Stop after each phase until instructed.

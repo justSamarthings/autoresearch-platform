@@ -46,7 +46,9 @@ training/run.log
 run.log
 results.tsv
 results/
-checkpoints/
+# Checkpoint weight dirs only — do not ignore frontend/src/app/checkpoints/
+/checkpoints/
+training/checkpoints/
 .cache/
 
 # Local secrets / Supabase

@@ -103,7 +103,7 @@ class Checkpoint(Base):
 
 
 class Evaluation(Base):
-    """Schema reserved for Phase 7 — no workflow in Phase 3."""
+    """Manual / registered checkpoint evaluations (Phase 7)."""
 
     __tablename__ = "evaluations"
 
@@ -128,7 +128,7 @@ class Evaluation(Base):
 
 
 class InferenceRun(Base):
-    """Schema reserved for Phase 7 — no workflow in Phase 3."""
+    """Prompt → generation records (Phase 7)."""
 
     __tablename__ = "inference_runs"
 

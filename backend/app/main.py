@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.app.api import checkpoints, experiments, health
+from backend.app.api import checkpoints, evaluations, experiments, health, inference
 from backend.app.config import get_settings
 
 settings = get_settings()
@@ -24,3 +24,5 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(experiments.router, prefix=settings.api_prefix)
 app.include_router(checkpoints.router, prefix=settings.api_prefix)
+app.include_router(evaluations.router, prefix=settings.api_prefix)
+app.include_router(inference.router, prefix=settings.api_prefix)
