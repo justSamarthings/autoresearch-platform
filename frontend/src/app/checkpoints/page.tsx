@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { ApiErrorBanner } from "@/components/ApiErrorBanner";
+import { CheckpointUploadButton } from "@/components/CheckpointUploadButton";
 import { fetchCheckpoints } from "@/lib/api";
 import { formatTimestamp } from "@/lib/format";
 import type { CheckpointListItem } from "@/lib/types";
@@ -27,8 +28,9 @@ export default async function CheckpointsPage() {
           Checkpoints
         </h2>
         <p className="mt-2 max-w-2xl text-sm text-mute">
-          Registered checkpoint metadata linked to experiments. Binary files stay
-          on disk; DB stores path and metadata only.
+          Registered checkpoint metadata linked to experiments. Upload a local{" "}
+          <span className="font-mono">.pt</span> so Evaluate / Inference can run
+          without Colab. Binaries stay on disk; DB stores path/metadata only.
         </p>
       </div>
 
@@ -40,6 +42,7 @@ export default async function CheckpointsPage() {
             <thead className="border-b border-line bg-wash/60 text-xs uppercase tracking-wide text-mute">
               <tr>
                 <th className="px-4 py-3 font-medium">Checkpoint</th>
+                <th className="px-4 py-3 font-medium">File</th>
                 <th className="px-4 py-3 font-medium">Experiment</th>
                 <th className="px-4 py-3 font-medium">val_bpb</th>
                 <th className="px-4 py-3 font-medium">Created</th>
@@ -49,7 +52,7 @@ export default async function CheckpointsPage() {
             <tbody>
               {items.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-mute">
+                  <td colSpan={6} className="px-4 py-8 text-center text-mute">
                     No checkpoints registered yet ({total} total).
                   </td>
                 </tr>
@@ -62,14 +65,25 @@ export default async function CheckpointsPage() {
                       : null;
                   const val =
                     typeof meta.val_bpb === "number" ? meta.val_bpb : null;
-                  const name = c.checkpoint_path.split(/[/\\]/).pop() ?? c.checkpoint_path;
+                  const name =
+                    c.checkpoint_path.split(/[/\\]/).pop() ?? c.checkpoint_path;
                   return (
-                    <tr key={c.id} className="border-b border-line/70 last:border-0">
+                    <tr
+                      key={c.id}
+                      className="border-b border-line/70 last:border-0"
+                    >
                       <td className="px-4 py-3">
                         <div className="font-mono text-xs text-ink">{name}</div>
                         <div className="mt-0.5 max-w-xs truncate font-mono text-[11px] text-mute">
                           {c.checkpoint_path}
                         </div>
+                      </td>
+                      <td className="px-4 py-3 text-xs">
+                        {c.file_available ? (
+                          <span className="text-accent-ink">on disk</span>
+                        ) : (
+                          <span className="text-mute">missing</span>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         {expId ? (
@@ -92,19 +106,25 @@ export default async function CheckpointsPage() {
                         {formatTimestamp(String(c.created_at))}
                       </td>
                       <td className="px-4 py-3 text-xs">
-                        <div className="flex flex-wrap gap-2">
-                          <Link
-                            href={`/evaluate?checkpoint=${c.id}`}
-                            className="text-accent-ink underline-offset-2 hover:underline"
-                          >
-                            Evaluate
-                          </Link>
-                          <Link
-                            href={`/inference?checkpoint=${c.id}`}
-                            className="text-accent-ink underline-offset-2 hover:underline"
-                          >
-                            Infer
-                          </Link>
+                        <div className="flex flex-col gap-2">
+                          <div className="flex flex-wrap gap-2">
+                            <Link
+                              href={`/evaluate?checkpoint=${c.id}`}
+                              className="text-accent-ink underline-offset-2 hover:underline"
+                            >
+                              Evaluate
+                            </Link>
+                            <Link
+                              href={`/inference?checkpoint=${c.id}`}
+                              className="text-accent-ink underline-offset-2 hover:underline"
+                            >
+                              Infer
+                            </Link>
+                          </div>
+                          <CheckpointUploadButton
+                            checkpointId={c.id}
+                            fileAvailable={c.file_available}
+                          />
                         </div>
                       </td>
                     </tr>

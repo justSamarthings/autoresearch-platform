@@ -1,4 +1,5 @@
 import type {
+  CheckpointListItem,
   CheckpointListResponse,
   Evaluation,
   EvaluationListResponse,
@@ -72,6 +73,21 @@ export async function fetchCheckpoints(options?: {
   params.set("limit", String(options?.limit ?? 100));
   params.set("offset", String(options?.offset ?? 0));
   return apiGet<CheckpointListResponse>(`/api/v1/checkpoints?${params}`);
+}
+
+export async function uploadCheckpointFile(
+  checkpointId: string,
+  file: File
+): Promise<CheckpointListItem> {
+  const url = `${getApiBaseUrl()}/api/v1/checkpoints/${encodeURIComponent(checkpointId)}/upload`;
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch(url, { method: "POST", body: form, cache: "no-store" });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`API ${res.status} upload: ${text.slice(0, 200)}`);
+  }
+  return res.json() as Promise<CheckpointListItem>;
 }
 
 export async function fetchEvaluations(options?: {

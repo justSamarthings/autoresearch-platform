@@ -12,31 +12,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from backend.app.models import Checkpoint, Evaluation, InferenceRun
+from backend.app.services.storage import resolve_checkpoint_file
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 TRAINING_DIR = REPO_ROOT / "training"
-
-
-def resolve_checkpoint_file(stored_path: str) -> Path | None:
-    """Return an existing file path for a checkpoint reference, if reachable."""
-    name = Path(stored_path).name
-    candidates = [
-        Path(stored_path),
-        REPO_ROOT / stored_path,
-        TRAINING_DIR / stored_path,
-        TRAINING_DIR / "artifacts" / "checkpoints" / name,
-        REPO_ROOT / "training" / "artifacts" / "checkpoints" / name,
-    ]
-
-    seen: set[str] = set()
-    for path in candidates:
-        key = str(path)
-        if key in seen:
-            continue
-        seen.add(key)
-        if path.is_file():
-            return path.resolve()
-    return None
 
 
 def _python_bin() -> str:

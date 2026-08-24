@@ -21,12 +21,13 @@ Google Colab (GPU) → result JSON → register_experiment.py → FastAPI → Su
                                                                     ↓
                                               Next.js dashboard (localhost:3000)
                                               Overview · Experiments · Compare
-                                              Progress · Checkpoints · Evaluate
-                                              Inference · Detail
+                                              Progress · Checkpoints (upload .pt)
+                                              Evaluate · Inference · Detail
 ```
 
 Training never imports Supabase/FastAPI. Checkpoint **files** stay on disk (DB stores path/metadata only).
 Eval/inference: API may subprocess `training/eval_checkpoint.py` / `training/infer.py` when `.pt` is local, or accept external results with `run=false`.
+Upload: `POST /api/v1/checkpoints/{id}/upload` stores under `training/artifacts/checkpoints/` (configurable).
 
 ## 3. Tech stack
 
@@ -41,7 +42,7 @@ Eval/inference: API may subprocess `training/eval_checkpoint.py` / `training/inf
 
 ```
 /
-├── frontend/     # Dashboard (Phases 5–7)
+├── frontend/     # Dashboard (Phases 5–8)
 ├── backend/      # API + schema
 ├── training/     # AutoResearch worker + infer/eval helpers
 ├── scripts/      # Colab + registration helpers
@@ -63,15 +64,16 @@ Eval/inference: API may subprocess `training/eval_checkpoint.py` / `training/inf
 
 ## 7. Current implementation status
 
-**Phases 0–7 complete** (Phase 6 UI may still need commit with Phase 7).
+**Phases 0–8 complete** (Phase 8 upload implemented; commit when ready).
 
 ## 8. Completed tasks
 
 - [x] Phases 1–5 (scaffold → train → API/DB → register → overview/list/detail)
 - [x] Phase 6: `/compare`, `/progress`, `/checkpoints`
 - [x] Phase 7: eval + inference APIs/UI + `training/eval_checkpoint.py` / `infer.py`
+- [x] Phase 8: checkpoint `.pt` upload + `file_available` on checkpoint APIs
 
-Key commits: `9192510` … `abf87a5` (Phase 5); Phases 6–7 pending commit.
+Key commits: through `1986f3b` (Phases 6–7 on origin); Phase 8 pending commit.
 
 ## 9. Current task
 
@@ -79,18 +81,17 @@ None — waiting for commit/push instructions (or next phase).
 
 ## 10. Known limitations
 
-- No auth.
-- Local `run=true` needs the `.pt` under a resolvable path (often `training/artifacts/checkpoints/`); Colab-only files use `run=false` + metrics/output.
-- Optional checkpoint file upload not built yet.
+- No auth (uploads are open while API is exposed).
+- Local `run=true` needs a reachable `.pt` (upload or copy into storage dir); Colab-only files can still use `run=false`.
 - Parent lineage only shows when `parent_experiment_id` is set on ingest.
 - FA3 → SDPA fallback on many Colab GPUs.
 - Keep secrets in gitignored `.env` only.
 
-## 11. Next planned tasks (Phase 8+)
+## 11. Next planned tasks (Phase 9+)
 
-1. Optional checkpoint file upload/storage
-2. Auth / public harden; richer git diff on detail
-3. Commit/push Phases 6–7 if not already done
+1. Auth / public harden
+2. Richer git diff on experiment detail
+3. Optional: stream large uploads / remote object storage
 
 ## 12. Important commands
 
@@ -110,6 +111,8 @@ cd frontend && npx tsc --noEmit && npm run build
 | `NEXT_PUBLIC_API_URL` | Dashboard → API |
 | `AUTORESEARCH_PYTHON` | Optional Python for eval/infer subprocess |
 | `AUTORESEARCH_EVAL_TIMEOUT` / `AUTORESEARCH_INFER_TIMEOUT` | Subprocess timeouts (seconds) |
+| `CHECKPOINT_STORAGE_DIR` | Where uploaded `.pt` files are stored |
+| `CHECKPOINT_MAX_UPLOAD_MB` | Upload size cap (default 512) |
 
 ## 14. UI routes
 
@@ -120,7 +123,7 @@ cd frontend && npx tsc --noEmit && npm run build
 | `/experiments/[id]` | Detail |
 | `/compare` | Multi-select comparison (`?ids=a,b`) |
 | `/progress` | val_bpb over experiment sequence |
-| `/checkpoints` | Checkpoint metadata ↔ experiment |
+| `/checkpoints` | Checkpoint metadata + `.pt` upload |
 | `/evaluate` | Manual eval (`?checkpoint=uuid`) |
 | `/inference` | Prompt → generate (`?checkpoint=uuid`) |
 

@@ -12,6 +12,8 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite+pysqlite:///:memory:"
     api_prefix: str = "/api/v1"
+    checkpoint_storage_dir: str = "training/artifacts/checkpoints"
+    checkpoint_max_upload_mb: int = 512
 
 
 @lru_cache

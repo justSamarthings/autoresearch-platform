@@ -33,6 +33,7 @@ export type Checkpoint = {
 
 export type CheckpointListItem = Checkpoint & {
   experiment_uuid: string;
+  file_available?: boolean;
 };
 
 export type CheckpointListResponse = {
