@@ -1,8 +1,6 @@
 # PROJECT_CONTEXT.md
 
 Living project context for **AutoResearch Experiment Platform**.
-Maintain this file only — do not add parallel status/architecture docs.
-Owner/developer: project author (do not attribute authorship to AI/Cursor).
 
 ---
 
